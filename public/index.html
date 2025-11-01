@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MinIO Uploader</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  /* GENERAL LAYOUT */
+  body {
+    margin: 0;
+    padding: 0;
+    font-family: 'Inter', sans-serif;
+    background: radial-gradient(circle at 20% 20%, #0f172a, #111827, #1e293b);
+    color: #f0f0f0;
+    overflow-x: hidden;
+  }
+
+  h1 {
+    text-align: center;
+    margin: 40px 0 20px;
+    font-weight: 700;
+    font-size: 2.5rem;
+    color: #fff;
+    text-shadow: 0 0 10px #7c3aed, 0 0 20px #9333ea, 0 0 30px #c084fc;
+  }
+
+  .container {
+    max-width: 1200px;
+    margin: auto;
+    padding: 0 20px;
+  }
+
+  .panel-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 32px;
+    justify-content: center;
+  }
+
+  .panel {
+    background: linear-gradient(145deg, #111827, #1f2937, #0f172a);
+    flex: 1 1 420px;
+    min-width: 320px;
+    padding: 28px;
+    border-radius: 16px;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.3s ease, background 0.3s ease;
+    border: 2px solid #4f46e5;
+  }
+
+  .panel::before {
+    content: "🐉";
+    position: absolute;
+    font-size: 4rem;
+    opacity: 0.1;
+    top: 10px;
+    right: 10px;
+    transform: rotate(-20deg);
+  }
+
+  .panel:hover {
+    transform: scale(1.03) rotate(-1deg);
+    background: linear-gradient(145deg, #1f2937, #4f46e5, #0f172a);
+    border-color: #9333ea;
+  }
+
+  .panel.dragover {
+    border: 2px dashed #facc15;
+    background-color: #1c1f2a;
+  }
+
+  .panel h2 {
+    margin-top: 0;
+    margin-bottom: 14px;
+    font-weight: 700;
+    font-size: 1.5rem;
+    background: linear-gradient(90deg, #f472b6, #7c3aed, #38bdf8);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .drop-hint {
+    font-size: 0.95rem;
+    color: #a1a1aa;
+    margin-bottom: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  input[type="file"] {
+    display: none;
+  }
+
+  button {
+    background: linear-gradient(90deg, #f472b6, #7c3aed);
+    color: #fff;
+    padding: 12px 20px;
+    border-radius: 10px;
+    border: none;
+    cursor: pointer;
+    font-weight: 700;
+    font-size: 1rem;
+    margin-top: 14px;
+    transition: all 0.25s ease-in-out;
+  }
+  button:hover {
+    background: linear-gradient(90deg, #38bdf8, #7c3aed);
+    transform: scale(1.05) rotate(-2deg);
+  }
+
+  .status {
+    margin-top: 12px;
+    font-weight: 600;
+    font-size: 0.95rem;
+    color: #e0e7ff;
+  }
+
+  .progress-container {
+    margin-top: 12px;
+    width: 100%;
+    height: 12px;
+    background-color: #374151;
+    border-radius: 6px;
+    overflow: hidden;
+  }
+
+  .progress-bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #f472b6, #7c3aed, #38bdf8);
+    border-radius: 6px;
+    transition: width 0.25s ease;
+  }
+
+  ul.results {
+    margin-top: 14px;
+    list-style: none;
+    padding-left: 0;
+    max-height: 200px;
+    overflow-y: auto;
+    font-size: 0.95rem;
+    border-top: 1px solid #4f46e5;
+    padding-top: 8px;
+  }
+  ul.results li.ok { color: #10b981; font-weight: 600; }
+  ul.results li.err { color: #ef4444; font-weight: 600; }
+
+  /* Cool dragon animations in the background */
+  @keyframes dragon-fly {
+    0% { transform: translateX(-10%) translateY(0) rotate(0deg); opacity: 0; }
+    50% { transform: translateX(50%) translateY(-20px) rotate(15deg); opacity: 0.4; }
+    100% { transform: translateX(110%) translateY(0) rotate(0deg); opacity: 0; }
+  }
+  .dragon {
+    position: fixed;
+    top: 20%;
+    left: -10%;
+    font-size: 6rem;
+    animation: dragon-fly 25s linear infinite;
+    opacity: 0.2;
+    pointer-events: none;
+  }
+
+</style>
+</head>
+<body>
+
+<h1>MinIO File & Folder Uploader</h1>
+
+<!-- DRAGON -->
+<div class="dragon">🐲</div>
+
+<div class="container">
+  <div class="panel-container">
+
+    <!-- FILE PANEL -->
+    <div class="panel" id="filePanel">
+      <h2>Upload File(s)</h2>
+      <div class="drop-hint">Drag files here or click to select</div>
+      <input id="fileInput" type="file" multiple />
+      <button id="uploadFilesBtn">Upload Files</button>
+      <div class="status" id="fileStatus"></div>
+      <div class="progress-container">
+        <div class="progress-bar" id="fileProgress"></div>
+      </div>
+      <ul class="results" id="fileResults"></ul>
+    </div>
+
+    <!-- FOLDER PANEL -->
+    <div class="panel" id="folderPanel">
+      <h2>Upload Folder</h2>
+      <div class="drop-hint">Drag a folder here or click to select</div>
+      <input id="folderInput" type="file" webkitdirectory directory multiple />
+      <button id="uploadFolderBtn">Upload Folder</button>
+      <div class="status" id="folderStatus"></div>
+      <div class="progress-container">
+        <div class="progress-bar" id="folderProgress"></div>
+      </div>
+      <ul class="results" id="folderResults"></ul>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// UPLOAD LOGIC
+async function uploadFiles(files, statusEl, resultEl, progressEl) {
+  if (!files || files.length === 0) { alert("No files selected!"); return; }
+  statusEl.textContent = `Uploading ${files.length} file(s)...`;
+  resultEl.innerHTML = "";
+  progressEl.style.width = "0%";
+
+  const form = new FormData();
+  for (const f of files) {
+    const filename = f.webkitRelativePath || f.name;
+    form.append("files", new File([f], filename));
+  }
+
+  try {
+    const resp = await fetch("/upload", { method: "POST", body: form });
+    const json = await resp.json();
+    statusEl.textContent = "Upload finished!";
+    let uploadedCount = 0;
+
+    for (const r of json.uploaded || []) {
+      const li = document.createElement("li");
+      li.textContent = `${r.key} → ${r.status}`;
+      li.className = r.status === "ok" ? "ok" : "err";
+      if (r.message) {
+        const small = document.createElement("div");
+        small.style.fontSize = "0.85em";
+        small.style.color = "#cbd5e1";
+        small.textContent = r.message;
+        li.appendChild(small);
+      }
+      resultEl.appendChild(li);
+      uploadedCount++;
+      progressEl.style.width = `${Math.round((uploadedCount / json.uploaded.length)*100)}%`;
+    }
+  } catch (err) {
+    statusEl.textContent = "Upload failed: " + err;
+    console.error(err);
+  }
+}
+
+// BUTTON EVENTS
+document.getElementById("uploadFilesBtn").addEventListener("click", () => {
+  uploadFiles(
+    document.getElementById("fileInput").files,
+    document.getElementById("fileStatus"),
+    document.getElementById("fileResults"),
+    document.getElementById("fileProgress")
+  );
+});
+document.getElementById("uploadFolderBtn").addEventListener("click", () => {
+  uploadFiles(
+    document.getElementById("folderInput").files,
+    document.getElementById("folderStatus"),
+    document.getElementById("folderResults"),
+    document.getElementById("folderProgress")
+  );
+});
+
+// DRAG & DROP
+function setupDragDrop(panelId, inputId) {
+  const panel = document.getElementById(panelId);
+  const input = document.getElementById(inputId);
+
+  panel.addEventListener("dragover", e => { e.preventDefault(); panel.classList.add("dragover"); });
+  panel.addEventListener("dragleave", () => panel.classList.remove("dragover"));
+  panel.addEventListener("drop", e => {
+    e.preventDefault();
+    panel.classList.remove("dragover");
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      input.files = e.dataTransfer.files;
+    }
+  });
+  panel.addEventListener("click", () => input.click());
+}
+
+setupDragDrop("filePanel","fileInput");
+setupDragDrop("folderPanel","folderInput");
+</script>
+
+</body>
+</html>
