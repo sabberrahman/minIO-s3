@@ -31,6 +31,89 @@ async function ensureBucket() {
   }
 }
 
+// Single file upload endpoint
+app.post("/upload/single", upload.single("file"), async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: "No file provided" });
+
+  try {
+    await s3.send(new PutObjectCommand({
+      Bucket: BUCKET,
+      Key: req.file.originalname,
+      Body: req.file.buffer,
+      ContentLength: req.file.size,
+    }));
+    res.json({ status: "ok", key: req.file.originalname });
+  } catch (err) {
+    console.error("Upload error:", err);
+    res.status(500).json({ status: "error", message: String(err) });
+  }
+});
+
+// Multiple files upload endpoint
+app.post("/upload/multiple", upload.array("files", 10), async (req, res) => {
+  if (!req.files || req.files.length === 0) return res.status(400).json({ error: "No files" });
+
+  const results = [];
+  for (const file of req.files) {
+    try {
+      await s3.send(new PutObjectCommand({
+        Bucket: BUCKET,
+        Key: file.originalname,
+        Body: file.buffer,
+        ContentLength: file.size,
+      }));
+      results.push({ key: file.originalname, status: "ok" });
+    } catch (err) {
+      results.push({ key: file.originalname, status: "error", message: String(err) });
+    }
+  }
+  res.json({ uploaded: results });
+});
+
+// Folder upload endpoint
+app.post("/upload/folder", upload.array("files"), async (req, res) => {
+  if (!req.files || req.files.length === 0) return res.status(400).json({ error: "No files" });
+
+  const results = [];
+  for (const file of req.files) {
+    const key = file.originalname.replace(/\\/g, "/");
+    try {
+      await s3.send(new PutObjectCommand({
+        Bucket: BUCKET,
+        Key: key,
+        Body: file.buffer,
+        ContentLength: file.size,
+      }));
+      results.push({ key, status: "ok" });
+    } catch (err) {
+      results.push({ key, status: "error", message: String(err) });
+    }
+  }
+  res.json({ uploaded: results });
+});
+
+// Multiple folders upload endpoint
+app.post("/upload/folders", upload.array("files"), async (req, res) => {
+  if (!req.files || req.files.length === 0) return res.status(400).json({ error: "No files" });
+
+  const results = [];
+  for (const file of req.files) {
+    const key = file.originalname.replace(/\\/g, "/");
+    try {
+      await s3.send(new PutObjectCommand({
+        Bucket: BUCKET,
+        Key: key,
+        Body: file.buffer,
+        ContentLength: file.size,
+      }));
+      results.push({ key, status: "ok" });
+    } catch (err) {
+      results.push({ key, status: "error", message: String(err) });
+    }
+  }
+  res.json({ uploaded: results });
+});
+
 app.use(express.static("public")); // serve index.html from ./public
 
 // Upload endpoint: accepts multiple files under input name "files"
